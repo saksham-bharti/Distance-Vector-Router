@@ -1,0 +1,78 @@
+# ---------------------------------------------------------------------------
+# Triangle topology
+#
+#   Router A ── Net_AB (10.0.1.0/24) ── Router B
+#      │                                    │
+#   Net_AC (10.0.3.0/24)           Net_BC (10.0.2.0/24)
+#      │                                    │
+#   Router C ──────────────────────────────┘
+#
+# NOTE: Docker bridge reserves .1 on every subnet for its own gateway,
+#       so router IPs start at .11/.12 to avoid that conflict.
+#
+#  Router A: 10.0.1.11 (net_ab) + 10.0.3.11 (net_ac)
+#  Router B: 10.0.1.12 (net_ab) + 10.0.2.11 (net_bc)
+#  Router C: 10.0.2.12 (net_bc) + 10.0.3.12 (net_ac)
+# ---------------------------------------------------------------------------
+
+networks:
+  net_ab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.1.0/24
+
+  net_bc:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.2.0/24
+
+  net_ac:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.3.0/24
+
+services:
+  router_a:
+    build: .
+    container_name: router_a
+    privileged: true
+    networks:
+      net_ab:
+        ipv4_address: 10.0.1.11
+      net_ac:
+        ipv4_address: 10.0.3.11
+    environment:
+      - MY_IP=10.0.1.11
+      # Neighbors: B on net_ab, C on net_ac
+      - NEIGHBORS=10.0.1.12,10.0.3.12
+
+  router_b:
+    build: .
+    container_name: router_b
+    privileged: true
+    networks:
+      net_ab:
+        ipv4_address: 10.0.1.12
+      net_bc:
+        ipv4_address: 10.0.2.11
+    environment:
+      - MY_IP=10.0.1.12
+      # Neighbors: A on net_ab, C on net_bc
+      - NEIGHBORS=10.0.1.11,10.0.2.12
+
+  router_c:
+    build: .
+    container_name: router_c
+    privileged: true
+    networks:
+      net_bc:
+        ipv4_address: 10.0.2.12
+      net_ac:
+        ipv4_address: 10.0.3.12
+    environment:
+      - MY_IP=10.0.2.12
+      # Neighbors: B on net_bc, A on net_ac
+      - NEIGHBORS=10.0.2.11,10.0.3.11
